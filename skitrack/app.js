@@ -3,7 +3,7 @@
 const C=['#2ec4ff','#21d07a','#ffd21f','#ff8a1f','#ff2e4d'],LIM=[15,30,45,60];        // speed colours, km/h
 const SL=[.12,.22,.32,.45],SC=['#2ec4ff','#21d07a','#ffd21f','#ff8a1f','#ff2e4d'];      // steepness colours
 const bk=(k,L=LIM)=>{let i=0;while(i<4&&k>=L[i])i++;return i};
-const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,wide=()=>innerWidth>=900;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,wide=()=>innerWidth>=900||innerWidth>innerHeight&&innerHeight<=500;
 const hm=t=>{t=Math.floor(t);return String(t/3600|0).padStart(2,'0')+':'+String((t/60|0)%60).padStart(2,'0')},fmt=n=>Math.round(n).toLocaleString('en');
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),ang=a=>Math.atan2(Math.sin(a),Math.cos(a)),el=(t,x)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;return e};
 const esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';');
@@ -32,7 +32,8 @@ const ring=new THREE.Mesh(new THREE.RingGeometry(.93,1,72).rotateX(-Math.PI/2),n
 const nearPiste=(x,z)=>{let b=null;for(const r of RUN){const q=r.box;if(x<q[0]-.04||x>q[2]+.04||z<q[1]-.04||z>q[3]+.04)continue;for(let i=0;i<r.N;i++){const d=Math.hypot(r.x[i]-x,r.z[i]-z)+(r.d==4?.012:0);if(d<.035&&(!b||d<b.d))b={d,r,s:i*r.step}}}return b};
 window.skiLocation=(lat,lon,alt,speed,heading,acc,time,once)=>{if(!me.on&&!once)return;const k=M.s*8192,m=v=>Math.asinh(Math.tan(v*Math.PI/180))/Math.PI,x=((lon+180)/360-M.ox/8192)*k,z=((1-m(lat))/2-M.oy/8192)*k;
  if(x<-100||x>108||z<-56||z>56){$('you').hidden=false;$('you').textContent='You are outside this map.';me.follow=false;me.p=null;dot.visible=ring.visible=false;me.paint();return}
- const n=time||Date.now(),l=me.last;if(speed==null||speed<0)speed=l&&n>l.n+400?Math.hypot(x-l.x,z-l.z)*1e6/(n-l.n):0;if(speed>45)speed=0;if(speed*1000<.7*(acc||0)&&speed<.8)speed=0;me.last={x,z,n};me.to={x,z};me.acc=acc||0;if(!me.p){me.p={x,z}}
+ if(!once&&!(Math.abs(time-Date.now())<(window.__old||12e4)))time=Date.now();const n=time||Date.now(),l=me.last;   // some phones send a wrong GPS clock
+ if(speed==null||speed<0)speed=l&&n>l.n+400?Math.hypot(x-l.x,z-l.z)*1e6/(n-l.n):0;if(speed>45)speed=0;if(speed*1000<.7*(acc||0)&&speed<.8)speed=0;me.last={x,z,n};me.to={x,z};me.acc=acc||0;if(!me.p){me.p={x,z}}
  if(!once)fix(lat,lon,alt,speed,acc||0,n);dot.visible=true;if(me.fresh){me.fresh=false;let bz=0,bd=1e9;M.zones.forEach((q,i)=>{const d=Math.hypot(q.x-x,q.z-z)-q.r;if(d<bd){bd=d;bz=i}});if(tab!='rec'){if(tab=='rep'||tab=='day')setTab('map');close(true);if(bd<6)setZone(bz);fly({x,z,d:clamp(F.d,.5,1.3),pol:.95,yaw:F.yaw})}}
  const p=nearPiste(x,z),y=$('you');if(p&&me.follow&&!sel&&tab=='map'&&p.r.zone!=zi)setZone(p.r.zone);y.hidden=false;y.textContent='';if(!once)y.append(el('b',Math.round(speed*3.6)+' km/h'),' · ');y.append((alt!=null?fmt(alt):fmt(H(x,z)/UP*1000))+' m');if(p)y.append(el('br'),title(p.r)+' · km '+(p.s/1000).toFixed(1)+' of '+(p.r.len/1000).toFixed(1));if(!once&&G.me)y.append(el('br'),'Shared with '+(G.name||'your group'));if(acc>40)y.append(el('br'),'Weak GPS, within '+Math.round(acc)+' m')};
 ticks.push(()=>{if(!me.p||!me.to)return;const k=.09;me.p.x+=(me.to.x-me.p.x)*k;me.p.z+=(me.to.z-me.p.z)*k;const y=H(me.p.x,me.p.z);dot.position.set(me.p.x,y+.004,me.p.z);ring.position.set(me.p.x,y+.006,me.p.z);ring.visible=me.acc>12&&dot.visible;ring.scale.setScalar(Math.max(.001,me.acc/1000))});
@@ -98,7 +99,7 @@ function slope(r,s){const w=Math.min(15,r.len/4),a=ri(r,Math.max(0,s-w)),b=ri(r,
 function grade(r){if(!r.g){r.g=new Float32Array(r.N);const a=new Float32Array(r.N);for(let i=0;i<r.N;i++)a[i]=slope(r,i*r.step);for(let i=0;i<r.N;i++){let s=0,n=0;for(let j=Math.max(0,i-2);j<=Math.min(r.N-1,i+2);j++){s+=a[j];n++}r.g[i]=s/n}}return r.g}
 function shine(){glow.forEach(kill);glow=[];glowStamp=stamp;if(!sel)return;const r=sel,g=grade(r),c=SC.map(col),L=[];for(let i=0;i<r.N;i++){const x=r.x[i],z=r.z[i];L.push({x,z,y:(HD(x,z)?H(x,z):r.h[i]/1e3*UP)+.005,c:c[bk(Math.abs(g[i]),SL)]})}
  const w=col('#ffffff'),o=col(DC[r.d]);glow=[fat([L.map(p=>({...p,c:w}))],{w:15,op:.95,z:8,lift:.005,mx:1.25}),fat([L.map(p=>({...p,c:o}))],{w:12,op:1,z:9,lift:.006,mx:1.25}),fat([L],{w:5,op:1,z:10,lift:.007,mx:1.25})]}
-function choose(r,s,go){me.unfollow();if(tab!='map'&&tab!='rep'&&tab!='grp')setTab('map');if(tab=='rep'){toMode('free');play=false;ui()}sel=r;riding=false;if(r.zone!=zi)setZone(r.zone);
+function choose(r,s,go){$('hint').style.opacity=0;me.unfollow();if(tab!='map'&&tab!='rep'&&tab!='grp')setTab('map');if(tab=='rep'){toMode('free');play=false;ui()}sel=r;riding=false;if(r.zone!=zi)setZone(r.zone);
  for(const k of['map','grp','rep','day'])$(k).hidden=true;$('run').hidden=false;$('tabs').hidden=true;$('note').textContent=r.d==4?'Not a groomed piste. Check conditions before you go.':'Heights from laser scan. Colour shows how steep it is.';
  $('ref').textContent=num(r);$('ref').style.background=DC[r.d];$('tag').style.setProperty('--c',DC[r.d]);$('tag').firstElementChild.textContent=num(r);$('tag').lastElementChild.textContent=r.n||(num(r)?'':DN[r.d]+' piste');$('rn').textContent=r.n||(r.r?'Piste '+r.r:DN[r.d]+' piste');$('rz').textContent=DN[r.d]+' · '+M.zones[r.zone].t;
  const g=grade(r),dn=r.h[0]-r.h[r.N-1];let mx=0;for(let i=1;i<r.N-1;i++)mx=Math.max(mx,(g[i-1]+g[i]+g[i+1])/3);
@@ -171,7 +172,7 @@ const press=(id,k,v)=>{for(const b of $(id).children)b.setAttribute('aria-presse
 function ui(){$('play').innerHTML=play?ICON.pause:ICON.play;press('rate','r',rate);press('cam','c',mode)}
 const NOTE='Aerial photos turned to winter: basemap.at. Heights: BEV, Mapzen. Pistes and lifts: © OpenStreetMap, OpenSkiMap. Houses: Overture Maps. Not for navigation.';
 function show(){for(const k of['map','grp','rep','day'])$(k).hidden=k!=tab;$('run').hidden=true;$('tabs').hidden=false;$('rec').hidden=tab!='rec';$('cam').hidden=tab!='rep';$('speed').hidden=tab!='rep';$('note').textContent=tab=='map'?NOTE:'';$('pad').style.display=tab=='rec'||tab=='rep'&&mode!='free'?'none':'flex';document.body.className=tab;for(const b of $('tabs').children)b.setAttribute('aria-selected',b.dataset.t==(tab=='rep'||tab=='day'?(who==G.me?.id?'day':'grp'):tab));ui();size()}
-let ht=0;const hint=x=>{$('hint').textContent=x;$('hint').style.opacity=1;clearTimeout(ht);ht=setTimeout(()=>$('hint').style.opacity=0,6000)};
+let ht=0;const hint=x=>{$('hint').textContent=x;$('hint').style.opacity=1;clearTimeout(ht);ht=setTimeout(()=>$('hint').style.opacity=0,4000)};
 const coarse=matchMedia('(pointer:coarse)').matches,HOW=coarse?'Tap a piste for its profile. Two fingers zoom, turn and tilt.':'Click a piste for its profile. Scroll to zoom, right-drag to turn.';
 function toMode(m){if(m=='free'){if(mode!='free')toFree()}else{az=0;pol=m=='follow'?1.05:1.2;dist=m=='follow'?1.05:(wide()?1:1.4);head=null;close(true)}mode=m;show()}
 function setTab(x){const was=tab;if(sel)close(true);if((x=='rep'||x=='rec'||x=='day'||x=='grp')&&!G.me)x='map';if(x=='rep'&&!T)x='day';tab=x;if(was=='rec'&&x!='rec')asleep();if(was=='rep'&&x!='rep'&&mode!='free')toFree();
