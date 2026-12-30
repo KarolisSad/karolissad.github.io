@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SkiTrack</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SkiTrack"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-icon" href="icon.png">
+<meta name="claude:search" content="An interactive 3D winter map of every SuperSkiCard ski area in Austria, about 2,400 km of pistes, built from aerial photos and laser-scanned heights. You pick a ski area from a list, fly anywhere, show one area's pistes alone, tap a piste and drag along it to see its height profile, steepness and distance. Where the site is allowed to, it follows your live location. A sample ski day also replays on it. Like Slopes, Fatmap or a flyover ski map.">
+<link rel="stylesheet" href="lib/fonts.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1a22);--ink:light-dark(#10202c,#eef5f9);--soft:light-dark(#5a6b77,#9db0bd);--line:light-dark(#dfe7ec,#26353f);--hot:#ff2e4d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:#a9c0de;color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+button,select{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,select:focus-visible,canvas:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+b,h1,h2,.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+#gl{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#top{position:fixed;left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));color:#fff;pointer-events:none;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+#pick{pointer-events:auto;position:relative;display:block;background:#0f2030c4;border-radius:14px;max-width:min(330px,72vw)}
+#pick select{appearance:none;-webkit-appearance:none;font:700 22px/1.1 "Barlow Condensed",Barlow,sans-serif;color:#fff;height:48px;padding:0 42px 0 14px;width:100%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+#pick option,#pick optgroup{color:#10202c;background:#fff;font:500 16px Barlow,sans-serif}
+#pick svg{position:absolute;right:13px;top:15px;width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#sub{margin:6px 2px 0;font-weight:500;font-size:15px;text-shadow:0 1px 12px #17304f,0 0 3px #17304f88}
+#you{margin:8px 0 0;background:#1267d6e8;border-radius:12px;padding:8px 12px;font-weight:500;font-size:15px;line-height:1.3;width:fit-content;max-width:min(330px,72vw)}#you b{font-size:20px}
+#speed{text-align:right;text-shadow:0 1px 14px #17304faa}#speed .num{font-size:60px;line-height:.9;display:block}#speed span{font-weight:500;font-size:15px}
+.lab{position:fixed;left:0;top:0;color:#fff;font-weight:600;font-size:14px;line-height:1.15;text-align:center;text-shadow:0 1px 8px #10243c,0 0 2px #10243c;pointer-events:none;transition:opacity .25s;white-space:nowrap;opacity:0;will-change:transform}
+.lab i{display:block;width:1px;height:20px;background:#fff;margin:3px auto 0}.lab small{font-size:13px;font-weight:500;display:block}
+.lab.z{background:#0f2030d9;border-radius:10px;padding:7px 11px;text-shadow:none;font-size:15px;min-height:38px}.lab.z.on{pointer-events:auto;cursor:pointer}
+#busy{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);background:#0f2030c4;color:#fff;border-radius:12px;padding:7px 13px;font-size:14px;font-weight:500;opacity:0;transition:opacity .3s;pointer-events:none}
+#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;color:#fff;font-weight:600;background:#7f9fc9;transition:opacity .6s;gap:10px;z-index:9}
+#load div{width:200px;height:4px;background:#ffffff55}#load div i{display:block;height:100%;width:0;background:#fff}
+</style>
+<canvas id="gl" aria-label="3D winter map. Drag to move, pinch or scroll to zoom, tap a piste for its profile."></canvas>
+<div id="labs"></div>
+<div id="top"><div><label id="pick"><select id="zone" aria-label="Choose a ski area"></select><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></label><p id="sub"></p><p id="you" role="status" hidden></p></div>
+<div id="speed" hidden><span class="num" id="kmh">0</span><span>km/h</span></div></div>
+<div id="busy">Loading detail</div>
+
+<style>
+#sheet{overflow:hidden;position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-radius:22px 22px 0 0;padding:14px 16px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -8px 40px #0d254033}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.row>b,h2{font-size:23px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0}.row>span{color:var(--soft);font-size:14px;white-space:nowrap}
+#prof{width:100%;height:70px;display:block;touch-action:none;cursor:ew-resize;margin:8px 0 6px}
+#ctl{display:flex;gap:10px;align-items:center}
+.play{width:52px;height:52px;border-radius:50%;background:var(--hot);color:#fff;flex:none;display:grid;place-items:center}
+.play svg{width:24px;height:24px;fill:#fff}
+.seg{display:flex;flex:1;background:var(--line);border-radius:12px;padding:3px}.seg button{flex:1;height:40px;border-radius:10px;font-weight:600;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 4px #0003}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:10px -16px 0;padding:0 16px 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;text-align:left;border:1.5px solid var(--line);border-radius:14px;padding:8px 12px;min-height:58px;max-width:220px}
+.chips button.on{border-color:var(--hot)}.chips b{display:block;font-size:18px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chips span{color:var(--soft);font-size:13.5px;white-space:nowrap}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:0;border:1px solid #fff8}
+#ol{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:500;cursor:pointer}#only{width:22px;height:22px;margin:0;accent-color:var(--hot);flex:none}#ol+.chips{margin-top:2px}
+#tabs{display:flex;margin-top:8px;border-top:1px solid var(--line)}#tabs button{flex:1;height:46px;font-weight:600;color:var(--soft)}#tabs button[aria-selected=true]{color:var(--hot)}
+.note{margin:0;font-size:13px;line-height:1.3;color:var(--soft)}
+.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0 2px}.four b{display:block;font-size:26px;line-height:1}.four span{font-size:13px;color:var(--soft)}
+#list{max-height:36vh;overflow-y:auto;border-top:1px solid var(--line)}
+#list button{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:10px;width:100%;text-align:left;padding:10px 0;border-bottom:1px solid var(--line);align-items:center;min-height:48px}
+#list time{color:var(--soft);font-size:14px}#list b{font-size:18px;line-height:1.15}#list .lift{color:var(--soft)}#list .bar{height:4px;border-radius:2px;margin-top:4px}
+#list .r{text-align:right;font-size:14px}
+#run .head{display:flex;gap:10px;align-items:center}#run .head>div{flex:1}#run .head p{margin:1px 0 0;font-size:14px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ref{min-width:44px;height:44px;padding:0 8px;border-radius:22px;color:#fff;display:grid;place-items:center;font:700 19px "Barlow Condensed",Barlow,sans-serif;flex:none}
+#shut{width:44px;height:44px;border-radius:22px;background:var(--line);flex:none;display:grid;place-items:center}#shut svg{width:20px;height:20px;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+#here{display:grid;grid-template-columns:auto minmax(0,1.15fr) minmax(0,1fr) minmax(0,.9fr);gap:12px;align-items:center;margin-top:10px}
+#here b{display:block;font-size:34px;line-height:.95}#here span{font-size:13.5px;color:var(--soft);white-space:nowrap}
+#wedge{width:74px;height:56px;display:block}
+#rp{width:100%;height:132px;display:block;touch-action:none;cursor:ew-resize;margin:8px 0 4px}
+#run .foot{display:flex;gap:12px;align-items:center;margin-bottom:6px}#run .foot .four{flex:1;margin:0}#run .foot .four b{font-size:21px}
+@media(min-width:900px){#sheet{left:24px;right:auto;bottom:24px;width:420px;border-radius:22px}#top{left:24px;right:32px;top:20px}#speed .num{font-size:96px}#list{max-height:50vh}}
+@media(max-height:640px){.note{display:none}#rp{height:96px}}
+</style>
+<section id="sheet">
+ <div id="map"><div class="row"><b id="zt"></b><span id="zi"></span></div><div class="four" id="zs"></div><label id="ol"><input type="checkbox" id="only">Show only this area’s pistes</label><div class="chips" id="zr"></div></div>
+ <div id="run" hidden>
+  <div class="head"><span id="ref"></span><div><h2 id="rn"></h2><p id="rz"></p></div><button id="shut" aria-label="Close piste"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+  <div id="here"><svg id="wedge" viewBox="0 0 74 56" aria-hidden="true"></svg><div><b id="hs"></b><span id="hd"></span></div><div><b id="hk"></b><span id="ho"></span></div><div><b id="ha"></b><span>m high</span></div></div>
+  <canvas id="rp" role="slider" tabindex="0" aria-label="Piste profile" aria-valuemin="0" aria-valuemax="100"></canvas>
+  <div class="foot"><button class="play" id="ride" aria-label="Ride down this piste"></button><div class="four" id="rs"></div></div>
+ </div>
+ <div id="rep" hidden>
+  <div class="row"><b id="name"></b><span id="info"></span></div>
+  <canvas id="prof" role="slider" tabindex="0" aria-label="Day timeline" aria-valuemin="0" aria-valuemax="100"></canvas>
+  <div id="ctl"><button class="play" id="play" aria-label="Play or pause"></button>
+   <div class="seg" id="rate"><button data-r="10">10×</button><button data-r="30">30×</button><button data-r="100">100×</button></div></div>
+  <div class="chips" id="runs"></div>
+ </div>
+ <div id="day" hidden><div class="four" id="tot"></div><div id="list"></div></div>
+ <div id="tabs" role="tablist"><button role="tab" data-t="map">Map</button><button role="tab" data-t="rep">Replay</button><button role="tab" data-t="day">Day</button><button role="tab" data-t="rec">Record</button></div>
+ <p class="note" id="note"></p>
+</section>
+
+<style>
+#cam{position:fixed;left:16px;bottom:calc(var(--sh,380px) + 12px);width:min(300px,calc(100% - 90px));background:#0f2030b8;color:#fff}
+#cam button[aria-pressed=true]{background:#fff;color:#10202c}
+#pad{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(var(--sh,380px) + 12px);display:flex;flex-direction:column;gap:8px}
+#pad button{width:46px;height:46px;border-radius:14px;background:#0f2030b8;color:#fff;display:grid;place-items:center;font-weight:600;font-size:15px}
+#loc[aria-pressed=true]{background:#1f7dff}#loc[aria-pressed=true] path{fill:#fff}#loc[aria-pressed=mixed] path{stroke:#6fb0ff}#pad svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#hint{position:fixed;left:16px;bottom:calc(var(--sh,380px) + 14px);background:#0f2030d0;color:#fff;border-radius:12px;padding:9px 14px;font-size:14.5px;font-weight:500;width:max-content;max-width:calc(100% - 100px);opacity:0;transition:opacity .4s;pointer-events:none}
+.rep #hint{bottom:calc(var(--sh,380px) + 72px)}
+@media(max-height:700px){#zin,#zout{display:none!important}}
+@media(min-width:900px){#cam{left:calc(50% + 222px);transform:translateX(-50%);bottom:24px}#pad{right:32px;bottom:24px}#hint{left:calc(50% + 222px);transform:translateX(-50%);bottom:24px}.rep #hint{bottom:88px}}
+#rec{position:fixed;inset:0;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(28px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));text-align:center;z-index:5}
+#rec .big{font-size:min(52vw,36vh);line-height:.8;display:block}
+#rec p{margin:0;color:#a9b7c0;font-weight:500}#rec .live{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--hot);margin-right:8px;animation:p 1.6s infinite}@keyframes p{50%{opacity:.25}}
+#rg{display:grid;grid-template-columns:repeat(2,minmax(0,140px));gap:22px 28px;justify-content:center}#rg b{display:block;font-size:42px;line-height:1}#rg span{color:#a9b7c0;font-size:15px}
+#back{height:54px;padding:0 34px;border-radius:27px;border:2px solid #fff;font-weight:600}
+</style>
+<div class="seg" id="cam" hidden><button data-c="follow">Follow</button><button data-c="over">Mountain</button><button data-c="free">Free</button></div>
+<div id="pad"><button id="loc" aria-label="Show my live location" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M20.5 3.5L3.5 10.6l7.3 2.6 2.6 7.3z"/></svg></button><button id="north" aria-label="Face north"><svg viewBox="0 0 24 24" id="needle"><path d="M12 3l4.5 9h-9z" fill="#ff2e4d" stroke="none"/><path d="M12 21l4.5-9h-9z" fill="#fff" stroke="none"/></svg></button><button id="tilt" aria-label="Switch between 2D and 3D">2D</button><button id="zin" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button id="zout" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button id="all" aria-label="Show all ski areas"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+<div id="hint"></div>
+<section id="rec" hidden><p><i class="live"></i>Recording · <span id="rt"></span></p><div><span class="num big" id="rk">0</span><p>km/h</p></div><div id="rg"></div><div><p style="margin-bottom:16px">No map while you ski, to save battery</p><button id="back">Back to the map</button></div></section>
+<style>#ask{position:fixed;inset:0;z-index:6;display:grid;place-items:center;background:#0d1a26a6;padding:20px}#ask form{background:var(--bg);border-radius:20px;padding:20px;width:min(380px,100%)}#ask p{margin:8px 0 14px;color:var(--soft);font-size:15px}#ask input{width:100%;height:48px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;font:16px Barlow,sans-serif;background:none;color:inherit;-webkit-user-select:text;user-select:text}#ask div{display:flex;gap:10px;margin-top:12px}#ask button{flex:1;height:48px;border-radius:12px;font-weight:600;background:var(--line)}#ask button.go{background:var(--hot);color:#fff}</style>
+<div id="ask" role="dialog" aria-labelledby="at" hidden><form><h2 id="at">Live location is blocked here</h2><p id="aw"></p><input id="co" inputmode="text" autocomplete="off" placeholder="47.4969, 12.4330" aria-label="Coordinates"><div><button type="button" id="ano">Close</button><button class="go">Show me</button></div></form></div>
+<div id="load"><span id="lt">Building the mountains</span><div><i id="lb"></i></div></div>
+
+<script src="lib/three.min.js"></script>
+<script src="world.js"></script>
+<script src="app.js"></script>
+</body></html>
