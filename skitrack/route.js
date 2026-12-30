@@ -30,7 +30,7 @@ function planner(RUN,LIFTS){
  const key=l=>l.t=='run'?'r'+l.r.zone+'|'+(l.r.n||l.r.r||l.r.i):'l'+lines.indexOf(l);
  function make(path,D,K,from,to,time,ride){const st=[];let cur=null;const w=(t,a,b)=>{const p={t:'walk',len:0,time:0,pts:a};p.len=Math.hypot(b[0]-a[0][0],b[1]-a[0][1])*1000;p.time=t;p.pts=[a[0],b];return p},pt=n=>[X[n],Z[n],A[n]];
   if(ride)st.push({t:'lift',line:ride.l,ride:true,len:ride.l.len*(1-ride.f),time:D[path[0]],up:A[path[0]]-(A[ride.l.n[0]]+(A[path[0]]-A[ride.l.n[0]])*ride.f),pts:ride.l.pts.slice(Math.floor(ride.f*(ride.l.pts.length-1))).map(p=>[p[0],p[1],p[2]*1000])});
-  else if(!from.nodes){const n=path[0],d=Math.hypot(X[n]-from.x,Z[n]-from.z)*1000;if(d>45)st.push(w(D[n],[[from.x,from.z,A[n]]],pt(n)))}
+  else if(!from.nodes){const n=path[0],d=Math.hypot(X[n]-from.x,Z[n]-from.z)*1000;if(d>80)st.push(w(D[n],[[from.x,from.z,A[n]]],pt(n)))}
   for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],k=K[b],dt=D[b]-D[a],l=lines[L[b]],d=Math.hypot(X[a]-X[b],Z[a]-Z[b])*1000;
    if(k==3){st.push(w(dt,[pt(a)],pt(b)));cur=null}
    else if(k==1){const up=A[b]>A[a],p=up?l.pts:[...l.pts].reverse();st.push({t:'lift',line:l,len:l.len,time:dt,up:A[b]-A[a],pts:p.map(q=>[q[0],q[1],q[2]*1000])});cur=null}
@@ -39,6 +39,6 @@ function planner(RUN,LIFTS){
   if(!to.nodes&&path.length){const n=path[path.length-1],d=Math.hypot(X[n]-to.x,Z[n]-to.z)*1000;if(d>60)st.push(w(d/1.15,[pt(n)],[to.x,to.z,A[n]]))}
   // very short bits of another piste join the step before; short walks in a row become one
   const o=[];for(const s of st){const p=o[o.length-1];if(p&&s.t=='run'&&p.t=='run'&&(s.len<70||s.key==p.key)){p.len+=s.len;p.time+=s.time;p.down+=s.down;p.pts.push(...s.pts)}else if(p&&s.t=='run'&&p.t=='run'&&p.len<70){s.len+=p.len;s.time+=p.time;s.down+=p.down;s.pts=p.pts.concat(s.pts);o[o.length-1]=s}else if(p&&s.t=='walk'&&p.t=='walk'){p.len+=s.len;p.time+=s.time;p.pts.push(...s.pts)}else o.push(s)}
-  return{steps:o,time,lifts:o.filter(s=>s.t=='lift').length,ski:o.reduce((a,s)=>a+(s.t=='run'?s.len:0),0),up:o.reduce((a,s)=>a+(s.t=='lift'?Math.max(0,s.up):0),0)}}
+  return{steps:o,time,first:from.nodes?lines[L[path[0]]]:null,lifts:o.filter(s=>s.t=='lift').length,ski:o.reduce((a,s)=>a+(s.t=='run'?s.len:0),0),up:o.reduce((a,s)=>a+(s.t=='lift'?Math.max(0,s.up):0),0)}}
  const liftNode=q=>lines[RUN.length+q].n[0],runTop=r=>lines[r.i].n[0];
- return{go,liftNode,runTop,size:X.length,edges:()=>E.reduce((a,e)=>a+e.length,0),lines}}
+ return{go,near:(x,z,r)=>near(x,z,r).length>0,liftNode,runTop,size:X.length,edges:()=>E.reduce((a,e)=>a+e.length,0),lines}}
