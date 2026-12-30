@@ -99,14 +99,14 @@ function slope(r,s){const w=Math.min(15,r.len/4),a=ri(r,Math.max(0,s-w)),b=ri(r,
 function grade(r){if(!r.g){r.g=new Float32Array(r.N);const a=new Float32Array(r.N);for(let i=0;i<r.N;i++)a[i]=slope(r,i*r.step);for(let i=0;i<r.N;i++){let s=0,n=0;for(let j=Math.max(0,i-2);j<=Math.min(r.N-1,i+2);j++){s+=a[j];n++}r.g[i]=s/n}}return r.g}
 function shine(){glow.forEach(kill);glow=[];glowStamp=stamp;if(!sel)return;const r=sel,g=grade(r),c=SC.map(col),L=[];for(let i=0;i<r.N;i++){const x=r.x[i],z=r.z[i];L.push({x,z,y:(HD(x,z)?H(x,z):r.h[i]/1e3*UP)+.005,c:c[bk(Math.abs(g[i]),SL)]})}
  const w=col('#ffffff'),o=col(DC[r.d]);glow=[fat([L.map(p=>({...p,c:w}))],{w:15,op:.95,z:8,lift:.005,mx:1.25}),fat([L.map(p=>({...p,c:o}))],{w:12,op:1,z:9,lift:.006,mx:1.25}),fat([L],{w:5,op:1,z:10,lift:.007,mx:1.25})]}
-function choose(r,s,go){$('hint').style.opacity=0;me.unfollow();if(tab!='map'&&tab!='rep'&&tab!='grp')setTab('map');if(tab=='rep'){toMode('free');play=false;ui()}sel=r;riding=false;if(r.zone!=zi)setZone(r.zone);
+function choose(r,s,go){$('hint').style.opacity=0;me.unfollow();if(tab!='map'&&tab!='rep'&&tab!='grp')setTab('map');if(tab=='rep'){toMode('free');play=false;ui()}sel=r;if(min){back=true;fold(false)}riding=false;if(r.zone!=zi)setZone(r.zone);
  for(const k of['map','grp','rep','day'])$(k).hidden=true;$('run').hidden=false;$('tabs').hidden=true;$('note').textContent=r.d==4?'Not a groomed piste. Check conditions before you go.':'Heights from laser scan. Colour shows how steep it is.';
  $('ref').textContent=num(r);$('ref').style.background=DC[r.d];$('tag').style.setProperty('--c',DC[r.d]);$('tag').firstElementChild.textContent=num(r);$('tag').lastElementChild.textContent=r.n||(num(r)?'':DN[r.d]+' piste');$('rn').textContent=r.n||(r.r?'Piste '+r.r:DN[r.d]+' piste');$('rz').textContent=DN[r.d]+' · '+M.zones[r.zone].t;
  const g=grade(r),dn=r.h[0]-r.h[r.N-1];let mx=0;for(let i=1;i<r.N-1;i++)mx=Math.max(mx,(g[i-1]+g[i]+g[i+1])/3);
  $('rs').innerHTML=[[(r.len/1000).toFixed(2),'km long'],[fmt(dn),'m down'],[Math.round(dn/r.len*100)+'%','average'],[Math.round(mx*100)+'%','steepest']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
  shine();size();scrub(s);$('ride').innerHTML=ICON.play;
  if(go){const m=ri(r,r.len/2),a=ri(r,0),b=ri(r,r.len),dx=b.x-a.x,dz=b.z-a.z;fly({x:m.x,z:m.z,d:clamp(Math.hypot(dx,dz)*(wide()?1.5:2.3)+.35,.6,14),pol:.95,yaw:Math.atan2(dx,dz)})}}
-function close(q){if(!sel)return;sel=null;riding=false;pin2.visible=false;shine();$('run').hidden=true;$('tabs').hidden=false;if(!q)show();else show()}
+function close(q){if(!sel)return;sel=null;if(back){back=false;fold(true)}riding=false;pin2.visible=false;shine();$('run').hidden=true;$('tabs').hidden=false;if(!q)show();else show()}
 function scrub(s){const r=sel;sp=clamp(s,0,r.len);const p=ri(r,sp),g=slope(r,sp),a=Math.atan(g);pin2.visible=true;pin2.position.set(p.x,(HD(p.x,p.z)?H(p.x,p.z):p.h/1e3*UP)+.006,p.z);
  $('hs').textContent=Math.round(Math.abs(g)*100)+'%';$('hd').textContent=Math.abs(g)<.005?'flat':Math.round(Math.abs(a)*180/Math.PI)+'° '+(g<0?'uphill':'steep');$('hk').textContent=(sp/1000).toFixed(2);$('ho').textContent='of '+(r.len/1000).toFixed(2)+' km';$('ha').textContent=fmt(p.h);
  // the wedge is drawn at the true angle
@@ -166,8 +166,12 @@ function labels(){const w=innerWidth,b=wide()?innerHeight:$('sheet').getBounding
  signing(w,b,p);people(w,b)}
 
 // ---------- panels ----------
+// The bottom panel folds down to a small button, so the whole map is free. Tapping a piste opens it again until that piste is closed.
+let min=false,back=false;
+function fold(v){min=v;document.documentElement.toggleAttribute('data-min',v);const g=$('grip');g.setAttribute('aria-expanded',!v);g.setAttribute('aria-label',v?'Show the panel':'Hide the panel');size()}
+{const g=$('grip');let y=null,done=false;g.onpointerdown=e=>{y=e.clientY;done=false;try{g.setPointerCapture(e.pointerId)}catch{}};g.onpointermove=e=>{if(y==null||done)return;const d=e.clientY-y;if(!min&&d>22||min&&d<-14){done=true;back=false;fold(!min)}};g.onpointerup=g.onpointercancel=()=>y=null;g.onclick=()=>{if(done){done=false;return}back=false;fold(!min)}}
 function size(){const w=innerWidth,h=innerHeight,r=Math.min(devicePixelRatio||1,[2,1.5,1.1][Q]);R.setPixelRatio(r);R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?50:42;const s=$('sheet').offsetHeight;document.body.style.setProperty('--sh',s+'px');
- if(wide())cam.setViewOffset(w,h,-215,0,w,h);else cam.setViewOffset(w,h,0,.45*s-30,w,h);cam.updateProjectionMatrix();U.res.value.set(w,h);prof();profile()}
+ if(wide())cam.setViewOffset(w,h,min?0:-215,0,w,h);else cam.setViewOffset(w,h,0,.45*s-30,w,h);cam.updateProjectionMatrix();U.res.value.set(w,h);prof();profile()}
 const press=(id,k,v)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',b.dataset[k]==v)};
 function ui(){$('play').innerHTML=play?ICON.pause:ICON.play;press('rate','r',rate);press('cam','c',mode)}
 const NOTE='Aerial photos turned to winter: basemap.at. Heights: BEV, Mapzen. Pistes and lifts: © OpenStreetMap, OpenSkiMap. Houses: Overture Maps. Not for navigation.';
