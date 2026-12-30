@@ -184,9 +184,9 @@ function sky(){const g=new THREE.SphereGeometry(200,32,24),m=new THREE.ShaderMat
  k+=vec3(1.,.72,.42)*(pow(s,6.)*.28+pow(s,60.)*.35+pow(s,1400.)*2.);vec2 q=d.xz/(d.y+.16)*vec2(1.1,2.6);float cl=smoothstep(.5,.86,fb(q+fb(q*1.7)*.7))*smoothstep(.02,.2,d.y);k=mix(k,vec3(.97,.97,.985),cl*.6);gl_FragColor=vec4(k,1.);}`});
  const s=new THREE.Mesh(g,m);s.renderOrder=-1;s.frustumCulled=false;scene.add(s);ticks.push(()=>s.position.copy(cam.position))}
 
-async function buildBase(){const g=async(u,k)=>{const r=await fetch(u);if(!r.ok)throw Error(u);bar();return r[k]()};let n=0;const bar=()=>$('lb').style.width=++n*20+'%';
- const[m,b,im,tr,dy]=await Promise.all([g('map.json','json'),g('base.json','json'),g('base.webp','blob'),g('trees.png','blob'),g('day.json','json')]);M=m;B=b;
+async function buildBase(){const g=async(u,k)=>{const r=await fetch(u);if(!r.ok)throw Error(u);bar();return r[k]()};let n=0;const bar=()=>$('lb').style.width=++n*25+'%';
+ const[m,b,im,tr]=await Promise.all([g('map.json','json'),g('base.json','json'),g('base.webp','blob'),g('trees.png','blob')]);M=m;B=b;
  B.w=B.nx*32+1;B.v=B.ny*32+1;B.h=heights(await unpack(B.b),B.w,B.v);await readRuns();fineSet=new Set(M.fine);M.fine.forEach((k,i)=>where.set(k,i>>2));midSet=new Set(M.mid);
  const bmp=await createImageBitmap(im),t=new THREE.Texture(bmp);t.flipY=false;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=aniso;t.needsUpdate=true;const mat=new THREE.MeshBasicMaterial({map:t});
  for(let j=0;j<B.ny;j++)for(let i=0;i<B.nx;i++){const a=B.x+i,c=B.y+j,ge=sixteen(B.h,B.w,j*32*B.w+i*32,0,0,S11(),8,(u,v)=>[(i+u)/B.nx,(j+v)/B.ny],.3),me=new THREE.Mesh(ge,mat);me.position.set((a-M.ox/4)*S11(),0,(c-M.oy/4)*S11());me.updateMatrixWorld();scene.add(me);cells.set(a+'_'+c,{ij:[a,c],mesh:me,mask:0})}
- const tb=await createImageBitmap(tr,{premultiplyAlpha:'none'}),cv=document.createElement('canvas');cv.width=tb.width;cv.height=tb.height;cv.getContext('2d').drawImage(tb,0,0);kit(new THREE.CanvasTexture(cv));sky();return dy}
+ const tb=await createImageBitmap(tr,{premultiplyAlpha:'none'}),cv=document.createElement('canvas');cv.width=tb.width;cv.height=tb.height;cv.getContext('2d').drawImage(tb,0,0);kit(new THREE.CanvasTexture(cv));sky()}

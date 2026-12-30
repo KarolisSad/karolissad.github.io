@@ -1,0 +1,1 @@
+const CFG={url:'',key:''};
