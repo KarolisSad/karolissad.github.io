@@ -3,7 +3,10 @@
 const C=['#2ec4ff','#21d07a','#ffd21f','#ff8a1f','#ff2e4d'],LIM=[15,30,45,60];        // speed colours, km/h
 const SL=[.12,.22,.32,.45],SC=['#2ec4ff','#21d07a','#ffd21f','#ff8a1f','#ff2e4d'];      // steepness colours
 const bk=(k,L=LIM)=>{let i=0;while(i<4&&k>=L[i])i++;return i};
-const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,wide=()=>innerWidth>=900||innerWidth>innerHeight&&innerHeight<=500;
+// iPhone Home Screen apps report a screen that is too short by the height of the status bar. gap is what is missing at the bottom.
+let gap=0;const VH=()=>innerHeight+gap;
+function measure(){let g=0;if(navigator.standalone===true&&innerHeight>innerWidth){const p=document.createElement('div');p.style.cssText='position:fixed;top:0;height:env(safe-area-inset-top);visibility:hidden';document.body.append(p);const top=window.__top||p.offsetHeight;p.remove();const d=screen.height-innerHeight;if(d>15&&d<=top+3)g=d}gap=g;document.documentElement.style.setProperty('--gap',g+'px')}
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,wide=()=>innerWidth>=900||innerWidth>VH()&&VH()<=500;
 const hm=t=>{t=Math.floor(t);return String(t/3600|0).padStart(2,'0')+':'+String((t/60|0)%60).padStart(2,'0')},fmt=n=>Math.round(n).toLocaleString('en');
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),ang=a=>Math.atan2(Math.sin(a),Math.cos(a)),el=(t,x)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;return e};
 const esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';');
@@ -73,7 +76,7 @@ function freeCam(dt){
  cam.position.y=Math.max(cam.position.y,H(cam.position.x,cam.position.z)+.02);look.set(F.x,F.y,F.z);
  cam.up.set(-Math.sin(F.yaw),0,-Math.cos(F.yaw)).lerp(UPV,Math.min(1,F.pol*3)).normalize();cam.lookAt(look);cam.up.set(0,1,0);cam.updateMatrixWorld();clip(F.d);first=false}
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
-function hit(x,y){ndc.set(x/innerWidth*2-1,1-y/innerHeight*2);ray.setFromCamera(ndc,cam);const o=ray.ray.origin,d=ray.ray.direction;let k=d.y<-.02?(F.y-o.y)/d.y:1e9;k=Math.min(k,F.d*4);return{x:o.x+d.x*k,z:o.z+d.z*k}}
+function hit(x,y){ndc.set(x/innerWidth*2-1,1-y/VH()*2);ray.setFromCamera(ndc,cam);const o=ray.ray.origin,d=ray.ray.direction;let k=d.y<-.02?(F.y-o.y)/d.y:1e9;k=Math.min(k,F.d*4);return{x:o.x+d.x*k,z:o.z+d.z*k}}
 function toFree(){const dx=cam.position.x-look.x,dy=cam.position.y-look.y,dz=cam.position.z-look.z;F.x=look.x;F.z=look.z;F.y=H(F.x,F.z);F.d=Math.hypot(dx,dy,dz);F.yaw=Math.atan2(dx,dz);F.pol=Math.acos(clamp(dy/F.d,-1,1));F.vx=F.vz=0;F.g=null}
 const zoomAt=(f,x,y,ease)=>{const g=F.g&&!F.g.fly?F.g:{x:F.x,z:F.z,d:F.d,pol:F.pol,yaw:F.yaw},nd=clamp(g.d*f,.07,230),r=nd/g.d,h=x==null?{x:g.x,z:g.z}:hit(x,y),n={...g,d:nd,x:g.x+(h.x-g.x)*(1-r),z:g.z+(h.z-g.z)*(1-r)};if(ease)F.g=n;else{F.g=null;F.x=n.x;F.z=n.z;F.d=n.d}};
 const goal=o=>F.g={...(F.g&&!F.g.fly?F.g:{x:F.x,z:F.z,d:F.d,pol:F.pol,yaw:F.yaw}),k:0,...o};
@@ -120,8 +123,8 @@ function profile(){const c=$('rp'),w=c.clientWidth,h=c.clientHeight,q=Math.min(d
  const ks=[100,200,250,500,1000,2000].find(v=>r.len/v<=6)||2000;x.fillStyle=soft;x.textAlign='center';for(let s=0;s<=r.len;s+=ks)if(X(s)<w-12)x.fillText(ks<1000?(s/1000).toFixed(ks==250?2:1):s/1000+'',X(s)+(s?0:3),h-7);x.textAlign='right';
  const p=ri(r,sp),mx=X(sp),my=Y(p.h);x.fillStyle=getComputedStyle(document.body).color;x.fillRect(mx-1,2,2,b-2);x.beginPath();x.arc(mx,my,7,0,7);x.fillStyle='#ff2e4d';x.fill();x.lineWidth=2.5;x.strokeStyle='#fff';x.stroke()}
 // keep the marker in the open part of the screen while you drag along the profile
-const v3=new THREE.Vector3(),scr=(x,y,z)=>{v3.set(x,y,z).project(cam);return[(v3.x+1)/2*innerWidth,(1-v3.y)/2*innerHeight,v3.z]};
-function keep(){if(!sel||F.g&&F.g.fly)return;const p=pin2.position,[x,y,z]=scr(p.x,p.y,p.z),b=wide()?innerHeight-60:$('sheet').getBoundingClientRect().top-30,l=wide()?470:40;if(z>1||x<l||x>innerWidth-70||y<150||y>b)goal({x:p.x,z:p.z,k:3.5})}
+const v3=new THREE.Vector3(),scr=(x,y,z)=>{v3.set(x,y,z).project(cam);return[(v3.x+1)/2*innerWidth,(1-v3.y)/2*VH(),v3.z]};
+function keep(){if(!sel||F.g&&F.g.fly)return;const p=pin2.position,[x,y,z]=scr(p.x,p.y,p.z),b=wide()?VH()-60:$('sheet').getBoundingClientRect().top-30,l=wide()?470:40;if(z>1||x<l||x>innerWidth-70||y<150||y>b)goal({x:p.x,z:p.z,k:3.5})}
 function rideStep(dt){const r=sel,v=clamp(9+Math.max(0,slope(r,sp))*32,7,24)*1.6;scrub(sp+v*dt);const a=ri(r,Math.min(r.len,sp+60)),b=ri(r,Math.max(0,sp-25)),p=pin2.position;F.g={x:p.x,z:p.z,d:.34,pol:1.12,yaw:Math.atan2(b.x-a.x,b.z-a.z),k:1.9};if(sp>=r.len){riding=false;$('ride').innerHTML=ICON.play;goal({d:.9})}}
 $('ride').onclick=()=>{riding=!riding;if(riding&&sp>=sel.len-2)scrub(0);if(!riding)F.g=null;$('ride').innerHTML=riding?ICON.pause:ICON.play};
 $('shut').onclick=()=>close();
@@ -130,7 +133,7 @@ rp.onpointerdown=e=>{rp.setPointerCapture(e.pointerId);if(F.g&&!F.g.fly)F.g=null
 rp.onkeydown=e=>{const d={ArrowLeft:-20,ArrowRight:20}[e.key];if(d){scrub(sp+d);keep();e.preventDefault();e.stopPropagation()}};
 
 // find the piste under a finger. Returns the nearest visible one within reach
-function pick(x,y,reach){const p=cam.position,m=new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse).elements,w=innerWidth/2,h=innerHeight/2,lim=Math.min(40,F.d*3+4),out=[];
+function pick(x,y,reach){const p=cam.position,m=new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse).elements,w=innerWidth/2,h=VH()/2,lim=Math.min(40,F.d*3+4),out=[];
  for(const r of RUN){if(onlyZone!=null&&r.zone!=onlyZone)continue;const b=r.box,dx=Math.max(b[0]-p.x,0,p.x-b[2]),dz=Math.max(b[1]-p.z,0,p.z-b[3]);if(Math.hypot(dx,dz)>lim)continue;let bx=null,ax,ay,ok=false,st=F.d>3?2:1;
   for(let i=0;i<r.N;i+=st){const X=r.x[i],Y=r.h[i]/1e3*UP,Z=r.z[i],W=m[3]*X+m[7]*Y+m[11]*Z+m[15];if(W<=0){ok=false;continue}const sx=w+(m[0]*X+m[4]*Y+m[8]*Z+m[12])/W*w,sy=h-(m[1]*X+m[5]*Y+m[9]*Z+m[13])/W*h;
    if(ok){const ux=sx-ax,uy=sy-ay,f=clamp(((x-ax)*ux+(y-ay)*uy)/(ux*ux+uy*uy||1),0,1),q=Math.hypot(ax+ux*f-x,ay+uy*f-y);if(q<reach&&(!bx||q<bx.q))bx={q,s:(i-st+f*st)*r.step,W}}ax=sx;ay=sy;ok=true}
@@ -157,7 +160,7 @@ function signing(w,b,p){const near=F.d<1.5;if(lt%10==0){const far=F.d>38||tab=='
  const op=sel?.4:W.art.length?.5:.85;for(const o of zoneArt.values())if(o.m[0])o.m[0].material.uniforms.op.value=op}
 const signAt=(x,y)=>{for(const c of shown.keys()){const q=c.e.getBoundingClientRect();if(x>q.left-7&&x<q.right+7&&y>q.top-7&&y<q.bottom+7)return c}};
 let lt=0;const boxes=[];
-function labels(){const w=innerWidth,b=wide()?innerHeight:$('sheet').getBoundingClientRect().top,p=cam.position,far=F.d>13&&(tab=='map'||mode=='free'),busyT=++lt%12==0;boxes.length=0;
+function labels(){const w=innerWidth,b=wide()?VH():$('sheet').getBoundingClientRect().top,p=cam.position,far=F.d>13&&(tab=='map'||mode=='free'),busyT=++lt%12==0;boxes.length=0;
  if(busyT){for(const l of labs){const d=Math.hypot(l.x-p.x,l.z-p.z);l.dd=d}labs.sort((a,b)=>(a.zone!=null?-1e4+a.p:a.dd)-(b.zone!=null?-1e4+b.p:b.dd))}
  let n=0;for(const l of labs){const z=l.zone!=null;let on=z?far&&(l.zone!=zi||F.d>45):!far&&l.dd<11&&n<9;if(on||l.on){const[x,y,q]=scr(l.x,l.y,l.z);on=on&&q<1&&x>50&&x<w-(z?78:50)&&y>(z?130:165)&&y<b-8;
    if(on){const W=z?l.w||(l.w=l.e.offsetWidth||90):104,hh=z?42:62;if(boxes.some(k=>Math.abs(k[0]-x)<(k[2]+W)/2&&Math.abs(k[1]-y)<(k[3]+hh)/2))on=false;else{if(!z&&busyT)l.vis=clear(l.x,l.y+.02,l.z);if(!z&&!l.vis)on=false;else{boxes.push([x,y,W,hh]);n++}}}
@@ -170,7 +173,7 @@ function labels(){const w=innerWidth,b=wide()?innerHeight:$('sheet').getBounding
 let min=false,back=false;
 function fold(v){min=v;document.documentElement.toggleAttribute('data-min',v);const g=$('grip');g.setAttribute('aria-expanded',!v);g.setAttribute('aria-label',v?'Show the panel':'Hide the panel');size()}
 {const g=$('grip');let y=null,done=false;g.onpointerdown=e=>{y=e.clientY;done=false;try{g.setPointerCapture(e.pointerId)}catch{}};g.onpointermove=e=>{if(y==null||done)return;const d=e.clientY-y;if(!min&&d>22||min&&d<-14){done=true;back=false;fold(!min)}};g.onpointerup=g.onpointercancel=()=>y=null;g.onclick=()=>{if(done){done=false;return}back=false;fold(!min)}}
-function size(){const w=innerWidth,h=innerHeight,r=Math.min(devicePixelRatio||1,[2,1.5,1.1][Q]);R.setPixelRatio(r);R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?50:42;const s=$('sheet').offsetHeight;document.body.style.setProperty('--sh',s+'px');
+function size(){measure();const w=innerWidth,h=VH(),r=Math.min(devicePixelRatio||1,[2,1.5,1.1][Q]);R.setPixelRatio(r);R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?50:42;const s=$('sheet').offsetHeight;document.body.style.setProperty('--sh',s-gap+'px');
  if(wide())cam.setViewOffset(w,h,min?0:-215,0,w,h);else cam.setViewOffset(w,h,0,.45*s-30,w,h);cam.updateProjectionMatrix();U.res.value.set(w,h);prof();profile()}
 const press=(id,k,v)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',b.dataset[k]==v)};
 function ui(){$('play').innerHTML=play?ICON.pause:ICON.play;press('rate','r',rate);press('cam','c',mode)}
@@ -460,6 +463,6 @@ function draw(dt){clk+=dt;U.t.value=T?t:0;frames++;if(tab=='rec'){read();return}
  thin();ticks.forEach(f=>f(clk));if(!window.__skip)R.render(scene,cam);labels();read();if(tab=='rep'&&(frames%3==0||!play))prof()}
 function loop(n){const raw=n-pt,dt=Math.min(.06,raw/1000||0);pt=n;if(raw<400&&clk>5&&tab!='rec'&&!busy&&!uploads.length){slow+=raw;if(++cnt==90){if(slow/90>30&&Q<2){Q++;size()}slow=cnt=0}}step(dt);draw(dt);if(!window.__stop)requestAnimationFrame(loop)}
 window.__app={me,CAR,FD,foodCard,MT,meetStart,W,find,setEnd,ground,G,person,openDay,analyze,sync,get tab(){return tab},F,hit,pick,choose,scrub,goZone,fly,draw,step,setTab,toMode,close,RUN:()=>RUN,get sel(){return sel},get sp(){return sp},set t(v){t=v},set first(v){first=v},get T(){return T},get S(){return S},scr,stream,ride(){riding=true}};
-addEventListener('resize',size);new ResizeObserver(()=>{const h=$('sheet').offsetHeight;if(h!=lastH){lastH=h;size()}}).observe($('sheet'));
+addEventListener('resize',size);if(navigator.standalone===true){for(const t of[300,1200])setTimeout(size,t);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(size,250)})}new ResizeObserver(()=>{const h=$('sheet').offsetHeight;if(h!=lastH){lastH=h;size()}}).observe($('sheet'));
 buildBase().then(d=>{zones();labels0();signs0();setZone(0);show();goZone(0,true);startGroup();document.fonts?.ready.then(()=>{prof();size()});$('load').style.opacity=0;setTimeout(()=>$('load').remove(),700);hint(HOW);window.__ready=1;if(app&&!me.on)me.start();requestAnimationFrame(loop)}).catch(e=>{$('lt').textContent='The 3D map could not start on this device.';console.error(e)});
 }
