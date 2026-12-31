@@ -1,7 +1,7 @@
 // Lets SkiTrack open without signal. Page and code: network first, saved copy if there is none.
 // Map pieces: the saved copy first, since they do not change. Group data never goes through here.
-const CODE='code-4',MAP='map-1',MAX=450;
-const SHELL=['./','index.html','config.js?v=2','world.js?v=2','route.js?v=2','app.js?v=7','lib/fonts.css','icon.png'],BASE=['lib/three.min.js','map.json','base.json','base.webp','trees.png','lib/barlow-condensed-latin-600.woff2','lib/barlow-condensed-latin-700.woff2','lib/barlow-latin-400.woff2','lib/barlow-latin-500.woff2','lib/barlow-latin-600.woff2'];
+const CODE='code-5',MAP='map-1',MAX=450;
+const SHELL=['./','index.html','config.js?v=2','world.js?v=2','route.js?v=3','app.js?v=8','lib/fonts.css','icon.png'],BASE=['lib/three.min.js','map.json','base.json','base.webp','trees.png','lib/barlow-condensed-latin-600.woff2','lib/barlow-condensed-latin-700.woff2','lib/barlow-latin-400.woff2','lib/barlow-latin-500.woff2','lib/barlow-latin-600.woff2'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(Promise.all([caches.open(CODE).then(c=>c.addAll(SHELL)),caches.open(MAP).then(c=>c.addAll(BASE))]))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!=CODE&&n!=MAP).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 const keep=async(n,rq,rs)=>{try{const c=await caches.open(n);await c.put(rq,rs);if(n==MAP&&Math.random()<.05){const k=(await c.keys()).filter(q=>/\/(a|d)\//.test(q.url));for(const q of k.slice(0,Math.max(0,k.length-MAX)))await c.delete(q)}}catch{}};
