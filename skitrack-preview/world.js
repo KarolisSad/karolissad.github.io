@@ -242,6 +242,22 @@ function fat(paths,o){let n=0,m=0;for(const L of paths){n+=L.length*2;m+=(L.leng
  float g=clamp(1.6/b.w,.78,mx);b.xy+=vec2(-D.y,D.x)*s.x*w*g/res*b.w;gl_Position=b;vk=k;e=s.x;vt=s.y;d=b.w;}`,
  fragmentShader:`uniform float op,soft,t,cut,fog,near;varying vec3 vk;varying float e,vt,d;void main(){float a=op*mix(1.,pow(1.-abs(e),2.),soft);if(cut>.5&&vt>t)a*=.28;a*=mix(near,1.,smoothstep(.12,.7,d))*exp(-d*d*fog*fog*1.6);gl_FragColor=vec4(vk,a);}`});
  const me=new THREE.Mesh(g,mt);me.position.set(O[0],0,O[2]);me.frustumCulled=false;me.renderOrder=o.z||1;me.updateMatrixWorld();scene.add(me);return me}
+// Arrowheads along a path, pointing the way it is skied. Each keeps its size on the screen; more of them appear as you come closer.
+function arrows(paths,o){const P=[],Q=[],K=[],B=[],ST=.06,c0=paths[0][0],O=[c0.x,0,c0.z];
+ for(const L of paths){const ac=[0];for(let i=1;i<L.length;i++)ac.push(ac[i-1]+Math.hypot(L[i].x-L[i-1].x,L[i].y-L[i-1].y,L[i].z-L[i-1].z));const len=ac[ac.length-1];if(len<.03)continue;
+  let k=1;const at=s=>{s=Math.max(0,Math.min(len,s));while(k>1&&ac[k-1]>s)k--;while(k<L.length-1&&ac[k]<s)k++;const a=L[k-1],b=L[k],f=(s-ac[k-1])/(ac[k]-ac[k-1]||1);return[a.x+(b.x-a.x)*f,a.y+(b.y-a.y)*f,a.z+(b.z-a.z)*f]},n=Math.floor((len/2-.012)/ST);
+  for(let j=-n;j<=n;j++){const s=len/2+j*ST,a=at(s-.01),b=at(s+.01),m=at(s);let v=0;if(j)while(!(j>>v&1))v++;P.push(m[0]-O[0],m[1],m[2]-O[2]);Q.push(b[0]-a[0],b[1]-a[1],b[2]-a[2]);B.push(j?v:-1,len);const c=L[k].c;K.push(c.r,c.g,c.b)}}
+ const g=new THREE.InstancedBufferGeometry(),A=(t,d,z)=>g.setAttribute(t,new THREE.InstancedBufferAttribute(new Float32Array(d),z));g.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3));g.setIndex([0,1,2,0,2,3]);A('o',P,3);A('q',Q,3);A('b',B,2);A('k',K,3);g.instanceCount=P.length/3;
+ const mt=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:2,uniforms:{res:U.res,fog:U.fog,op:{value:o.op||1},sz:{value:o.sz},gap:{value:o.gap||46},lift:{value:o.lift||.006},mx:{value:o.mx||1.7}},
+ vertexShader:`attribute vec3 o,q,k;attribute vec2 b;uniform vec2 res;uniform float sz,gap,lift,mx,fog;varying vec2 u;varying vec3 vk;varying float al;
+ vec4 P(vec3 v){vec4 m=modelViewMatrix*vec4(v,1.);m.xyz*=1.-lift;return projectionMatrix*m;}
+ void main(){vec4 c=P(o),e=P(o+q),s=P(o-q);vec2 D=(e.xy/max(e.w,.001)-s.xy/max(s.w,.001))*res*.5;float l=length(D);D=l>.001?D/l:vec2(1.,0.);
+ float px=l*(b.x<0.?b.y/.02*.9:3.*exp2(b.x));al=smoothstep(gap*.72,gap,b.x<0.?px*1.7:px)*smoothstep(.02,.05,c.w)*exp(-c.w*c.w*fog*fog*1.6);
+ float r=sz*clamp(1.6/c.w,.85,mx)*1.5;u=position.xy*1.5;vk=k;if(al<.01){gl_Position=vec4(2.,2.,2.,1.);return;}
+ c.xy+=(D*position.x+vec2(-D.y,D.x)*position.y)*r/res*c.w;gl_Position=c;}`,
+ fragmentShader:`uniform float op;varying vec2 u;varying vec3 vk;varying float al;void main(){vec2 p=vec2(u.x,abs(u.y)),a=vec2(.62,0.),d=vec2(-1.02,.92);float t=clamp(dot(p-a,d)/dot(d,d),0.,1.),m=length(p-a-d*t),w=fwidth(u.x)*1.1;
+ float i=1.-smoothstep(.23-w*.5,.23+w*.5,m),e=1.-smoothstep(.47-w*.5,.47+w*.5,m);if(e<.01)discard;gl_FragColor=vec4(mix(vk*.42,vec3(1.),i),e*al*op);}`});
+ const me=new THREE.Mesh(g,mt);me.position.set(O[0],0,O[2]);me.frustumCulled=false;me.renderOrder=o.z||2;me.updateMatrixWorld();scene.add(me);return me}
 // small solid models, drawn in metres: parts [shape, place, colour, turn]
 function solid(L){const P=[],N=[],C=[];for(const[g0,p,c,ro]of L){const g=g0.index?g0.toNonIndexed():g0;if(ro)g.rotateX(ro[0]),g.rotateY(ro[1]),g.rotateZ(ro[2]);g.translate(...p);P.push(...g.attributes.position.array);N.push(...g.attributes.normal.array);const k=new THREE.Color(c);for(let i=0;i<g.attributes.position.count;i++)C.push(k.r,k.g,k.b)}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P.map(v=>v/1e3),3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));return g}
@@ -266,8 +282,10 @@ async function readRuns(){const u=await unpack(M.rb);let N=0;for(const r of M.ru
   const num=!r[2]&&/^\d+[a-z]?$/i.test(r[1]);return{i,zone:r[0],n:num?'':r[1],r:num?r[1]:r[2],d:r[3],len:r[7],N:n,x,z,h,box:[x0,z0,x1,z1],step:r[7]/(n-1)}})}
 const CC=[['#d3202f','#f2f4f7','#1f63b8','#d3202f'],['#e0b020'],['#ffffff'],['#ffffff']].map(l=>l.map(c=>new THREE.Color(c)));
 const zoneArt=new Map();let onlyZone=null;            // set to show the pistes and lifts of one ski area alone
+const falls=r=>r.h[0]-r.h[r.N-1]>2;                  // nearly flat links get no arrows: their direction is not certain
 function buildZone(i){const c=DC.map(col),o={i,m:[],stamp};const Zr=RUN.filter(r=>r.zone==i),paths=Zr.map(r=>{const L=[],st=2;for(let j=0;j<r.N;j+=st){const y=HD(r.x[j],r.z[j])?H(r.x[j],r.z[j]):r.h[j]/1e3*UP;L.push({x:r.x[j],y:y+.005,z:r.z[j],c:c[r.d]})}const e=r.N-1;L.push({x:r.x[e],y:r.h[e]/1e3*UP+.005,z:r.z[e],c:c[r.d]});return L});
  if(paths.length)o.m.push(fat(paths,{w:2.1,op:.78,near:.5}));
+ const dn=paths.filter((p,j)=>falls(Zr[j]));if(dn.length)o.m.push(o.ar=arrows(dn,{sz:6.3,op:.95}));
  const cab=col('#1d2b3a'),lf=M.lifts.filter(l=>l[0]==i&&l[2]!=5),cb=[],py=[];o.cars=[];
  for(const l of lf){const k=l[2],hi=[.013,.02,.011,.007,.001][k],p=l[3].map((q,qi)=>{const qa=l[3][Math.max(0,qi-1)],qb=l[3][Math.min(l[3].length-1,qi+1)];const y=HD(q[0],q[1])?H(q[0],q[1]):q[2]*UP;if(k<4)py.push([q[0],y,q[1],hi,Math.atan2(-(qb[1]-qa[1]),qb[0]-qa[0])]);return{x:q[0],y:y+hi,z:q[1],c:cab}});cb.push(p);if(k>3)continue;
   let len=0;const ac=[0];for(let j=1;j<p.length;j++)ac.push(len+=Math.hypot(p[j].x-p[j-1].x,p[j].y-p[j-1].y,p[j].z-p[j-1].z));const n=k==1?2:Math.min(70,Math.max(6,Math.round(len*2/[.09,9,.045,.05][k])));for(let j=0;j<n;j++)o.cars.push({p,ac,len,o:j/n,k,li:lf.indexOf(l)})}
