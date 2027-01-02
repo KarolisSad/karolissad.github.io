@@ -4,7 +4,7 @@ const C=['#2ec4ff','#21d07a','#ffd21f','#ff8a1f','#ff2e4d'],LIM=[15,30,45,60];  
 const SL=[.12,.22,.32,.45],SC=['#2ec4ff','#21d07a','#ffd21f','#ff8a1f','#ff2e4d'];      // steepness colours
 const bk=(k,L=LIM)=>{let i=0;while(i<4&&k>=L[i])i++;return i};
 // The height everything is laid out in is read from the map itself. An iPhone Home Screen app starts too short and grows a moment later.
-let vh=innerHeight;const VH=()=>vh,measure=()=>{vh=$('gl').clientHeight||innerHeight};
+let vh=innerHeight;const VH=()=>vh,measure=()=>{vh=$('gl').clientHeight||innerHeight;document.documentElement.classList.toggle('short',innerWidth<innerHeight&&document.documentElement.classList.contains('app')&&screen.height-vh>15)};
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,wide=()=>innerWidth>=900||innerWidth>VH()&&VH()<=500;
 const hm=t=>{t=Math.floor(t);return String(t/3600|0).padStart(2,'0')+':'+String((t/60|0)%60).padStart(2,'0')},fmt=n=>Math.round(n).toLocaleString('en');
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),ang=a=>Math.atan2(Math.sin(a),Math.cos(a)),el=(t,x)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;return e};
@@ -272,7 +272,7 @@ async function putAway(){const on=me.on,g=groups().find(g=>g.code==G.code)||{cod
 async function invite(g){const u=location.origin+location.pathname+'#g='+g.code;try{if(navigator.share&&coarse)await navigator.share({title:'SkiTrack',text:'Join '+g.name+' on SkiTrack',url:u});else{await navigator.clipboard.writeText(u);hint('Invite link copied.')}}catch(e){if(e.name!='AbortError')prompt('Invite link',u)}}
 let moving=false;
 function settings(msg,hot){const b=$('setl');b.textContent='';$('setm').textContent=msg||'';for(const g of groups()){const on=g.code==G.code,d=el('div'),a=el('button'),i=el('button','Invite'),n=G.people.length;a.type=i.type='button';a.className='g';d.className=on?'on':'';i.className='i'+(on&&hot?' hot':'');a.append(el('b',g.name||'Your group'),el('small',on?'Open now · '+n+(n==1?' person':' people'):'Tap to open · you are '+g.me.name));if(on)a.setAttribute('aria-current','true');i.setAttribute('aria-label','Invite people to '+g.name);
-  a.onclick=async()=>{if(on)return shut();if(moving)return;moving=true;a.lastChild.textContent='Opening…';await putAway();moving=false;shut();openGroup(g);hint(g.name+' is open. Tap the arrow to share where you are with this group.')};i.onclick=()=>invite(g);d.append(a,i);b.append(d)}$('set').hidden=false}
+  a.onclick=async()=>{if(on)return shut();if(moving)return;moving=true;a.lastChild.textContent='Opening…';await putAway();moving=false;shut();openGroup(g);hint(g.name+' is open. Tap the arrow to share where you are with this group.')};i.onclick=()=>invite(g);d.append(a,i);b.append(d)}$('ver').textContent='Version 14 · screen '+screen.width+'×'+screen.height+' · used '+innerWidth+'×'+vh+' · page '+document.documentElement.offsetHeight+(document.documentElement.classList.contains('app')?' · app':' · browser');$('set').hidden=false}
 const shut=()=>$('set').hidden=true;
 $('skib').onclick=$('dsk').onclick=()=>{shut();setTab('rec')};$('setb').onclick=()=>G.me?settings():joinScreen();$('setx').onclick=shut;$('set').onclick=e=>{if(e.target==$('set')&&!moving)shut()};
 $('setn').onsubmit=async e=>{e.preventDefault();const n=$('setg').value.trim();if(moving||!G.me)return;if(n.length<2){$('setm').textContent='Write a name for the group first.';return}moving=true;$('setc').disabled=true;$('setm').textContent='Making the group…';
